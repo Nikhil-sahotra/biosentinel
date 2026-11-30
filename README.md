@@ -2,7 +2,7 @@
 
 **A sovereign biosecurity inspection agent built on the [Agentaus](https://agentaus.com.au) API.**
 
-> 🚧 **Work in progress.** BioSentinel is being built layer by layer. See the [roadmap](#roadmap-12-layers) for current status.
+> 🚧 **Work in progress.** Core backend (all 12 layers' logic) is built and tested; UI and vision are next. See [docs/PLAN.md](docs/PLAN.md) for the design and status.
 
 ---
 
@@ -43,18 +43,18 @@ Each layer exists because the previous version would fail in a real organisation
 
 | # | Layer | What it adds | Status |
 |---|---|---|---|
-| 1 | API call | Agentaus client with tests | ⏳ In progress |
-| 2 | System prompt | Biosecurity persona and hard rules (cite sources, stay in scope) | 🔜 Planned |
-| 3 | RAG | Retrieval over public biosecurity documents, with citations | 🔜 Planned |
-| 4 | Streaming | Token-by-token responses in the UI | 🔜 Planned |
-| 5 | Memory | Conversation history for each inspection case | 🔜 Planned |
-| 6 | Tools | `search_rules`, `classify_image`, `create_hold_request` via function calling | 🔜 Planned |
-| 7 | Roles (RBAC) | Officer and Supervisor permissions | 🔜 Planned |
-| 8 | Human approval | Approval queue: the agent drafts, a human decides | 🔜 Planned |
-| 9 | Guardrails | PII redaction, prompt-injection checks, out-of-scope refusal | 🔜 Planned |
-| 10 | Cache + router | Response cache and request routing for cost and latency | 🔜 Planned |
-| 11 | Fallback | Retries, timeouts and graceful "I don't know" behaviour | 🔜 Planned |
-| 12 | Observability + evals | Request logging and an evaluation set for accuracy and citation quality | 🔜 Planned |
+| 1 | API call | Agentaus client with tests | ✅ Done |
+| 2 | System prompt | Biosecurity persona and hard rules (cite sources, stay in scope) | ✅ Done |
+| 3 | RAG | Retrieval over public biosecurity documents, with citations | ✅ Done |
+| 4 | Streaming | Token-by-token responses in the UI | 🟡 Validate-then-stream (SSE) |
+| 5 | Memory | Conversation history for each inspection case | ✅ Done |
+| 6 | Tools | `search_rules`, `classify_image`, `create_hold_request` via function calling | 🟡 2 of 3 tools (`classify_image` next) |
+| 7 | Roles (RBAC) | Officer and Supervisor permissions | ✅ Done |
+| 8 | Human approval | Approval queue: the agent drafts, a human decides | ✅ Done |
+| 9 | Guardrails | PII redaction, prompt-injection checks, out-of-scope refusal | ✅ Done (NER names next) |
+| 10 | Cache + router | Response cache and request routing for cost and latency | ✅ Done |
+| 11 | Fallback | Retries, timeouts and graceful "I don't know" behaviour | ✅ Done |
+| 12 | Observability + evals | Request logging and an evaluation set for accuracy and citation quality | ✅ Traces + live evals |
 
 ## Tech stack
 
@@ -62,7 +62,8 @@ Each layer exists because the previous version would fail in a real organisation
 - **Language:** Python 3.10+
 - **Retrieval:** sentence embeddings + a local vector store
 - **Vision:** CLIP zero-shot classification with attention-based explanations
-- **UI:** Streamlit
+- **API:** FastAPI (stateless, JWT auth), SQLAlchemy (SQLite dev / Postgres prod)
+- **UI:** Streamlit (planned)
 - **Quality:** pytest, ruff, GitHub Actions
 
 ## Getting started
@@ -74,7 +75,25 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 cp .env.example .env             # then add your Agentaus API key to .env
-pytest -q
+pytest -q                        # 200 tests, no network needed
+```
+
+Run it:
+
+```bash
+biosentinel-ingest tests/fixtures/corpus data/index      # build the search index
+python -m biosentinel.cli create-user alice officer       # prompts for a password
+python -m biosentinel.cli create-user bob supervisor
+uvicorn biosentinel.api.app:build_default_app --factory --reload
+# open http://127.0.0.1:8000/docs
+```
+
+Live checks against Agentaus (uses your key):
+
+```bash
+python -m biosentinel.cli ping-llm
+RUN_LIVE=1 pytest tests/test_live.py -s
+python evals/run_evals.py && python evals/run_evals.py --force-fallback
 ```
 
 ## Security
