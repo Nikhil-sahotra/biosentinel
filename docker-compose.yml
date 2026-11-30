@@ -1,0 +1,27 @@
+# Local production-like stack: API + Postgres. Secrets come from .env (never committed).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: biosentinel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-biosentinel-dev-only}
+      POSTGRES_DB: biosentinel
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U biosentinel"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      BIOSENTINEL_DATABASE_URL: postgresql+psycopg://biosentinel:${POSTGRES_PASSWORD:-biosentinel-dev-only}@db:5432/biosentinel
+      BIOSENTINEL_INDEX_PATH: /app/data/index
+    volumes: ["./data/index:/app/data/index:ro"]
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+
+volumes:
+  pgdata:

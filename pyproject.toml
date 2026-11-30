@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "biosentinel"
+version = "0.1.0"
+description = "Sovereign biosecurity inspection agent built on the Agentaus API"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Nikhil Sahotra" }]
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "sqlalchemy>=2.0",
+    "pyjwt>=2.8",
+    "bcrypt>=4.1",
+    "numpy>=1.26",
+    "jsonschema>=4.21",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.4"]
+postgres = ["psycopg[binary]>=3.1"]
+ml = ["sentence-transformers>=2.7"]
+vision = ["torch>=2.2", "transformers>=4.40", "pillow>=10"]
+ui = ["streamlit>=1.33"]
+
+[project.scripts]
+biosentinel-ingest = "biosentinel.rag.ingest:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+biosentinel = ["prompts/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = ["live: hits the real Agentaus API (needs AGENTAUS_API_KEY); skipped by default"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108"]
